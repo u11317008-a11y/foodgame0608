@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>營養購物車｜遊戲（含音效）</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            background: #1a1e2a;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            font-family: system-ui, 'Segoe UI', 'Noto Sans TC', sans-serif;
+        }
+        .game-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 1200px;
+            aspect-ratio: 12 / 8;
+        }
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 24px;
+            box-shadow: 0 20px 35px rgba(0,0,0,0.3);
+            background-size: 100% 100%;
+            background-repeat: no-repeat;
+            background-position: center;
+        }
+        .main-screen { background-image: url('images/bg01.jpg'); }
+        .rules-screen { background-image: url('images/bg02.jpg'); display: none; }
+        .game-screen { background-image: url('images/bg03.jpg'); display: none; }
+
+        .grid-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            pointer-events: auto;
+        }
+        .grid-item {
+            width: 100%;
+            height: 100%;
+            background-size: contain;
+            background-position: center;
+            background-repeat: no-repeat;
+            cursor: pointer;
+        }
+        /* 主畫面按鈕 */
+        .btn-start-main {
+            grid-row: 6 / 7;
+            grid-column: 4 / 6;
+            background-image: url('images/btn_start.jpg');
+            background-size: cover;
+        }
+        .btn-rules-main {
+            grid-row: 6 / 7;
+            grid-column: 8 / 10;
+            background-image: url('images/btn_other.jpg');
+            background-size: cover;
+        }
+        /* 規則頁按鈕與步驟圖 */
+        .step-1 { grid-row: 4 / 6; grid-column: 3 / 5; background-image: url('images/rule_step01.jpg'); background-size: cover; cursor: default; }
+        .step-2 { grid-row: 4 / 6; grid-column: 6 / 8; background-image: url('images/rule_step02.jpg'); background-size: cover; cursor: default; }
+        .step-3 { grid-row: 4 / 6; grid-column: 9 / 11; background-image: url('images/rule_step03.jpg'); background-size: cover; cursor: default; }
+        .btn-ready {
+            grid-row: 7 / 8;
+            grid-column: 5 / 9;
+            background-image: url('images/btn_ready.png');
+            background-size: cover;
+        }
+        /* 遊戲畫面內元件 */
+        .task-image {
+            grid-row: 4 / 8;
+            grid-column: 8 / 12;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            pointer-events: none;
+        }
+        .card-slot {
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            pointer-events: none;
+        }
+        .card1 { grid-row: 4 / 5; grid-column: 3 / 6; }
+        .card2 { grid-row: 5 / 6; grid-column: 3 / 6; }
+        .card3 { grid-row: 6 / 7; grid-column: 3 / 6; }
+        /* 彈窗層 */
+        .popup-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.75);
+            backdrop-filter: blur(4px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+        .popup-container {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+        }
+        .popup-img {
+            grid-row: 3 / 7;
+            grid-column: 4 / 10;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            pointer-events: none;
+        }
+        .popup-close {
+            grid-row: 7 / 8;
+            grid-column: 8 / 10;
+            background-image: url('images/btn_close_popup.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            cursor: pointer;
+            z-index: 20;
+        }
+        /* 成功畫面 */
+        .success-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url('images/bg_success.jpg');
+            background-size: 100% 100%;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 15;
+        }
+        .success-buttons {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            pointer-events: auto;
+        }
+        .btn-retry {
+            grid-row: 6 / 7;
+            grid-column: 4 / 6;
+            background-image: url('images/btn_retry.png');
+            background-size: cover;
+            cursor: pointer;
+        }
+        .btn-home {
+            grid-row: 6 / 7;
+            grid-column: 8 / 10;
+            background-image: url('images/btn_home.png');
+            background-size: cover;
+            cursor: pointer;
+        }
+        /* 右上角手動輸入區 */
+        .manual-input-corner {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.65);
+            padding: 6px 12px;
+            border-radius: 30px;
+            backdrop-filter: blur(4px);
+            z-index: 20;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            pointer-events: auto;
+            font-size: 14px;
+            border: 1px solid rgba(255,255,255,0.3);
+        }
+        .manual-input-corner label {
+            color: white;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+        #manualBarcode {
+            width: 140px;
+            padding: 4px 8px;
+            border-radius: 30px;
+            border: none;
+            text-align: center;
+            font-size: 12px;
+            background: #f0f0f0;
+        }
+        #manualBarcode:focus {
+            outline: none;
+            background: #fff;
+        }
+        /* 隱藏的自動掃描輸入框 */
+        #hiddenScanner {
+            position: fixed;
+            top: -100px;
+            left: 0;
+            opacity: 0;
+            pointer-events: none;
+            width: 1px;
+            height: 1px;
+        }
+        .debug-tip {
+            position: fixed;
+            bottom: 16px;
+            right: 16px;
+            background: rgba(0,0,0,0.6);
+            color: #0f0;
+            font-family: monospace;
+            font-size: 11px;
+            padding: 4px 8px;
+            border-radius: 12px;
+            pointer-events: none;
+            z-index: 999;
+        }
+    </style>
+</head>
+<body>
+<div class="game-wrapper">
+    <div id="mainScreen" class="screen main-screen">
+        <div class="grid-layer">
+            <div class="grid-item btn-start-main" id="startGameBtn"></div>
+            <div class="grid-item btn-rules-main" id="showRulesBtn"></div>
+        </div>
+    </div>
+    <div id="rulesScreen" class="screen rules-screen">
+        <div class="grid-layer">
+            <div class="grid-item step-1"></div>
+            <div class="grid-item step-2"></div>
+            <div class="grid-item step-3"></div>
+            <div class="grid-item btn-ready" id="readyToPlayBtn"></div>
+        </div>
+    </div>
+    <div id="gameScreen" class="screen game-screen">
+        <div class="grid-layer">
+            <div id="taskImage" class="grid-item task-image"></div>
+            <div id="cardSlot1" class="grid-item card-slot card1"></div>
+            <div id="cardSlot2" class="grid-item card-slot card2"></div>
+            <div id="cardSlot3" class="grid-item card-slot card3"></div>
+        </div>
+        <div id="popupOverlay" class="popup-overlay">
+            <div class="popup-container" style="position: relative; width:100%; height:100%;">
+                <div class="grid-layer" style="pointer-events: auto;">
+                    <div id="popupImg" class="grid-item popup-img"></div>
+                    <div id="popupCloseBtn" class="grid-item popup-close"></div>
+                </div>
+            </div>
+        </div>
+        <div id="successOverlay" class="success-overlay">
+            <div class="success-buttons">
+                <div id="retryBtn" class="grid-item btn-retry"></div>
+                <div id="homeBtn" class="grid-item btn-home"></div>
+            </div>
+        </div>
+        <div class="manual-input-corner">
+            <label>🔢 手動輸入</label>
+            <input type="text" id="manualBarcode" placeholder="條碼數字" autocomplete="off">
+        </div>
+        <input type="text" id="hiddenScanner" autocomplete="off">
+    </div>
+</div>
+<div class="debug-tip">
+    🎮 音效已啟用 | 首次點擊按鈕後背景音樂播放 (若有 bgm.mp3)
+</div>
+
+<script>
+    // ========== 音效管理 ==========
+    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    let bgmAudio = null;
+    let bgmEnabled = false;
+    let userInteracted = false;   // 是否已獲得使用者互動
+
+    // 播放短音效 (自動建立 Audio 元素)
+    function playSound(filename) {
+        if (!filename) return;
+        const audio = new Audio(`sounds/${filename}`);
+        audio.volume = 0.6;
+        audio.play().catch(e => console.log("音效播放失敗:", filename, e));
+    }
+
+    // 播放背景音樂 (需要使用者互動後才啟動)
+    function initBGM() {
+        if (bgmAudio || !userInteracted) return;
+        // 嘗試載入 bgm.mp3，若檔案不存在則忽略
+        bgmAudio = new Audio('sounds/bgm.mp3');
+        bgmAudio.loop = true;
+        bgmAudio.volume = 0.3;
+        bgmAudio.play().catch(e => {
+            console.log("背景音樂無法播放，可能檔案不存在或自動播放被阻擋");
+            bgmAudio = null;
+        });
+    }
+
+    // 使用者第一次點擊任何按鈕時觸發
+    function enableAudioAndBGM() {
+        if (userInteracted) return;
+        userInteracted = true;
+        // 解鎖 AudioContext (若需要)
+        if (audioContext.state === 'suspended') {
+            audioContext.resume();
+        }
+        // 嘗試播放背景音樂
+        initBGM();
+    }
+
+    // ========== 食物資料庫 ==========
+    const foodData = {
+        apple:     { name: "蘋果", category: "水果類", cardImg: "card_apple.png" },
+        banana:    { name: "香蕉", category: "水果類", cardImg: "card_banana.png" },
+        carrot:    { name: "紅蘿蔔", category: "蔬菜類", cardImg: "card_carrot.png" },
+        cabbage:   { name: "高麗菜", category: "蔬菜類", cardImg: "card_cabbage.png" },
+        chicken:   { name: "雞肉", category: "蛋白質類", cardImg: "card_chicken.png" },
+        egg:       { name: "雞蛋", category: "蛋白質類", cardImg: "card_egg.png" },
+        milk:      { name: "牛奶", category: "乳製品類", cardImg: "card_milk.png" },
+        cheese:    { name: "起司", category: "乳製品類", cardImg: "card_cheese.png" },
+        rice:      { name: "米飯", category: "全穀雜糧類", cardImg: "card_rice.png" },
+        sweetpotato: { name: "地瓜", category: "全穀雜糧類", cardImg: "card_sweetpotato.png" },
+        walnut:    { name: "核桃", category: "堅果油脂類", cardImg: "card_walnut.png" },
+        almond:    { name: "杏仁", category: "堅果油脂類", cardImg: "card_almond.png" }
+    };
+
+    // 條碼映射
+    const barcodeMap = {
+        "4710000000011": "apple",
+        "4710000000012": "banana",
+        "4710000000013": "carrot",
+        "4710000000014": "cabbage",
+        "4710000000015": "chicken",
+        "4710000000016": "egg",
+        "4710000000017": "milk",
+        "4710000000018": "cheese",
+        "4710000000019": "rice",
+        "4710000000020": "sweetpotato",
+        "4710000000021": "walnut",
+        "4710000000022": "almond"
+    };
+
+    // 任務庫
+    const tasks = {
+        1: { need: ["水果類", "蔬菜類", "蛋白質類"], img: "task_01.png" },
+        2: { need: ["乳製品類", "全穀雜糧類", "水果類"], img: "task_02.png" },
+        3: { need: ["蔬菜類", "蛋白質類", "乳製品類"], img: "task_03.png" },
+        4: { need: ["全穀雜糧類", "水果類", "蔬菜類"], img: "task_04.png" },
+        5: { need: ["蛋白質類", "乳製品類", "堅果油脂類"], img: "task_05.png" }
+    };
+
+    let currentTaskId = 1;
+    let currentNeedCategories = [];
+    let collectedCards = [];
+    let gameActive = true;
+    let currentPopupType = null;
+
+    // DOM 元素
+    const mainScreen = document.getElementById('mainScreen');
+    const rulesScreen = document.getElementById('rulesScreen');
+    const gameScreen = document.getElementById('gameScreen');
+    const taskImageDiv = document.getElementById('taskImage');
+    const cardSlots = [document.getElementById('cardSlot1'), document.getElementById('cardSlot2'), document.getElementById('cardSlot3')];
+    const popupOverlay = document.getElementById('popupOverlay');
+    const popupImg = document.getElementById('popupImg');
+    const popupCloseBtn = document.getElementById('popupCloseBtn');
+    const successOverlay = document.getElementById('successOverlay');
+    const manualInput = document.getElementById('manualBarcode');
+    const hiddenScanner = document.getElementById('hiddenScanner');
+
+    // 畫面切換
+    function showMain() { mainScreen.style.display = 'block'; rulesScreen.style.display = 'none'; gameScreen.style.display = 'none'; }
+    function showRules() { mainScreen.style.display = 'none'; rulesScreen.style.display = 'block'; gameScreen.style.display = 'none'; }
+    function showGame() {
+        mainScreen.style.display = 'none'; rulesScreen.style.display = 'none'; gameScreen.style.display = 'block';
+        initNewGame();
+    }
+
+    function initNewGame() {
+        const randomId = Math.floor(Math.random() * 5) + 1;
+        currentTaskId = randomId;
+        const task = tasks[currentTaskId];
+        currentNeedCategories = [...task.need];
+        taskImageDiv.style.backgroundImage = `url('images/${task.img}')`;
+        taskImageDiv.style.backgroundSize = 'contain';
+        taskImageDiv.style.backgroundRepeat = 'no-repeat';
+        taskImageDiv.style.backgroundPosition = 'center';
+        collectedCards = [];
+        for (let i = 0; i < cardSlots.length; i++) {
+            cardSlots[i].style.backgroundImage = 'none';
+        }
+        popupOverlay.style.display = 'none';
+        successOverlay.style.display = 'none';
+        gameActive = true;
+        currentPopupType = null;
+        hiddenScanner.focus();
+    }
+
+    function showPopup(type) {
+        if (!gameActive) return;
+        let imgUrl = '';
+        let soundFile = '';
+        if (type === 'correct') {
+            imgUrl = 'images/popup_correct.png';
+            soundFile = 'correct.mp3';
+        } else if (type === 'wrong') {
+            imgUrl = 'images/popup_wrong.png';
+            soundFile = 'wrong.mp3';
+        } else if (type === 'duplicate') {
+            imgUrl = 'images/popup_duplicate.png';
+            soundFile = 'duplicate.mp3';
+        } else return;
+        popupImg.style.backgroundImage = `url('${imgUrl}')`;
+        popupImg.style.backgroundSize = 'contain';
+        popupOverlay.style.display = 'flex';
+        gameActive = false;
+        currentPopupType = type;
+        if (soundFile) playSound(soundFile);
+    }
+
+    function closePopup() {
+        popupOverlay.style.display = 'none';
+        gameActive = true;
+        currentPopupType = null;
+        playSound('click.mp3');   // 關閉彈窗音效
+        hiddenScanner.focus();
+    }
+
+    function completeTask() {
+        gameActive = false;
+        successOverlay.style.display = 'flex';
+        playSound('success.mp3'); // 過關音樂
+    }
+
+    function processBarcode(barcodeStr) {
+        if (!gameActive) return;
+        if (!barcodeStr) return;
+        const foodKey = barcodeMap[barcodeStr];
+        if (!foodKey) {
+            showPopup('wrong');
+            return;
+        }
+        const food = foodData[foodKey];
+        if (!food) return;
+        const category = food.category;
+        if (!currentNeedCategories.includes(category)) {
+            showPopup('wrong');
+            return;
+        }
+        const alreadyCollected = collectedCards.some(card => card.category === category);
+        if (alreadyCollected) {
+            showPopup('duplicate');
+            return;
+        }
+        // 正確掃描
+        const newCard = { category, foodKey, cardImg: food.cardImg, foodName: food.name };
+        collectedCards.push(newCard);
+        const slotIndex = collectedCards.length - 1;
+        if (slotIndex < cardSlots.length) {
+            cardSlots[slotIndex].style.backgroundImage = `url('images/${newCard.cardImg}')`;
+            cardSlots[slotIndex].style.backgroundSize = 'contain';
+        }
+        if (collectedCards.length === 3) {
+            completeTask();   // 不播放 correct 音效，直接過關
+        } else {
+            showPopup('correct');
+        }
+    }
+
+    function retryGame() {
+        successOverlay.style.display = 'none';
+        initNewGame();
+        playSound('click.mp3');  // 按鈕音效
+    }
+
+    function backToMain() {
+        successOverlay.style.display = 'none';
+        popupOverlay.style.display = 'none';
+        showMain();
+        playSound('click.mp3');
+    }
+
+    // 綁定音效啟用至所有可點擊按鈕
+    const clickableButtons = [
+        document.getElementById('startGameBtn'),
+        document.getElementById('showRulesBtn'),
+        document.getElementById('readyToPlayBtn'),
+        popupCloseBtn,
+        document.getElementById('retryBtn'),
+        document.getElementById('homeBtn')
+    ];
+    clickableButtons.forEach(btn => {
+        if (btn) {
+            btn.addEventListener('click', (e) => {
+                enableAudioAndBGM();
+                // 注意：不要在這裡重複播放 click，因為各個按鈕已有自己的播放邏輯
+                // 但為了統一，closePopup 已經有 click，其他按鈕的點擊音效在各函式中已加，此處不重複
+            });
+        }
+    });
+    // 手動輸入框按 Enter 也可以啟用音效
+    manualInput.addEventListener('click', () => enableAudioAndBGM());
+
+    // 掃描器輸入
+    hiddenScanner.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const code = hiddenScanner.value.trim();
+            if (code) processBarcode(code);
+            hiddenScanner.value = '';
+        }
+    });
+    gameScreen.addEventListener('click', () => {
+        if (gameActive && !popupOverlay.style.display === 'flex' && !successOverlay.style.display === 'flex') {
+            hiddenScanner.focus();
+        }
+    });
+    manualInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const code = manualInput.value.trim();
+            if (code) processBarcode(code);
+            manualInput.value = '';
+            hiddenScanner.focus();
+        }
+    });
+
+    // 綁定原有按鈕事件 (加上音效)
+    document.getElementById('startGameBtn').addEventListener('click', () => { playSound('click.mp3'); showGame(); });
+    document.getElementById('showRulesBtn').addEventListener('click', () => { playSound('click.mp3'); showRules(); });
+    document.getElementById('readyToPlayBtn').addEventListener('click', () => { playSound('click.mp3'); showGame(); });
+    popupCloseBtn.addEventListener('click', closePopup);
+    document.getElementById('retryBtn').addEventListener('click', retryGame);
+    document.getElementById('homeBtn').addEventListener('click', backToMain);
+
+    showMain();
+</script>
+</body>
+</html>
